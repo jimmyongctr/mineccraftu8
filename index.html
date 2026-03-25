@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Redstone: Interactive Course</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=VT323&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['VT323', 'monospace'], // Minecraft-esque font
+                    },
+                    colors: {
+                        mcRed: '#B02E26',
+                        mcDark: '#1a1a1a',
+                        mcGray: '#2a2a2a',
+                        mcStone: '#757575',
+                        mcDust: '#ff6b6b'
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a1a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #B02E26; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8a2420; 
+        }
+
+        /* Glassmorphism Utilities */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .glass-panel {
+            background: rgba(26, 26, 26, 0.85);
+            backdrop-filter: blur(12px);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Redstone Glow Effect */
+        .redstone-glow {
+            box-shadow: 0 0 15px rgba(176, 46, 38, 0.5);
+        }
+        
+        .nav-item.active {
+            background: linear-gradient(90deg, rgba(176, 46, 38, 0.2) 0%, transparent 100%);
+            border-left: 4px solid #B02E26;
+            color: #fff;
+        }
+
+        /* Quiz Modal Animation */
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+    </style>
+</head>
+<body class="bg-mcDark text-gray-200 h-screen overflow-hidden flex selection:bg-mcRed selection:text-white">
+
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-overlay" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden backdrop-blur-sm" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 w-72 glass-panel transform -translate-x-full lg:translate-x-0 transition-transform duration-300 z-30 flex flex-col h-full">
+        <div class="p-6 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-mcRed rounded flex items-center justify-center shadow-lg shadow-red-900/50">
+                    <i class="fas fa-cube text-white"></i>
+                </div>
+                <h1 class="font-bold text-lg tracking-wide text-white">REDSTONE<span class="text-mcRed">.EDU</span></h1>
+            </div>
+            <button class="lg:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto py-4 px-3 space-y-1" id="nav-container">
+            <!-- Navigation items injected via JS -->
+        </div>
+
+        <div class="p-4 border-t border-white/10 text-xs text-gray-500 text-center">
+            Unit 8: Basic Engineering
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-full relative overflow-hidden">
+        
+        <!-- Top Bar -->
+        <header class="h-16 glass-panel flex items-center justify-between px-6 z-10 shrink-0">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="lg:hidden text-gray-300 hover:text-white">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+                <span id="breadcrumbs" class="text-sm text-gray-400 hidden sm:block">Introduction</span>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <button onclick="toggleQuiz()" class="group relative px-4 py-2 bg-mcRed/10 hover:bg-mcRed/20 text-mcRed border border-mcRed/30 rounded-full transition-all flex items-center gap-2 overflow-hidden">
+                    <span class="absolute inset-0 w-full h-full bg-mcRed/10 transform -translate-x-full group-hover:translate-x-0 transition-transform duration-300"></span>
+                    <i class="fas fa-bolt"></i>
+                    <span class="relative font-semibold text-sm">Quiz Mode</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Scroll Area -->
+        <div id="content-area" class="flex-1 overflow-y-auto p-4 lg:p-12 scroll-smooth relative">
+            <!-- Dynamic Content Injected Here -->
+            <div id="slide-content" class="max-w-4xl mx-auto animate-fade-in pb-20">
+                <!-- Initial Content -->
+            </div>
+        </div>
+
+        <!-- Navigation Controls (Bottom) -->
+        <div class="absolute bottom-6 right-6 flex gap-2 z-10">
+            <button onclick="prevSlide()" class="w-12 h-12 rounded-full bg-gray-800 border border-gray-700 text-white hover:bg-mcRed hover:border-mcRed transition-all shadow-lg flex items-center justify-center group">
+                <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i>
+            </button>
+            <button onclick="nextSlide()" class="w-12 h-12 rounded-full bg-gray-800 border border-gray-700 text-white hover:bg-mcRed hover:border-mcRed transition-all shadow-lg flex items-center justify-center group">
+                <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Quiz Modal -->
+    <div id="quiz-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-md" onclick="toggleQuiz()"></div>
+        <div class="bg-gray-900 border border-gray-700 w-full max-w-lg rounded-2xl shadow-2xl relative z-10 overflow-hidden transform transition-all duration-300 scale-95 opacity-0" id="quiz-card">
+            
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-mcRed to-red-900 p-6 flex justify-between items-center">
+                <h3 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <i class="fas fa-brain"></i> Knowledge Check
+                </h3>
+                <button onclick="toggleQuiz()" class="text-white/70 hover:text-white transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-8">
+                <div class="mb-6">
+                    <span class="text-xs font-bold tracking-wider text-mcRed uppercase mb-2 block">Current Topic</span>
+                    <h4 id="quiz-topic" class="text-xl text-white font-semibold">What is Redstone?</h4>
+                </div>
+
+                <div id="quiz-question-container" class="space-y-4">
+                    <p id="quiz-question" class="text-gray-300 text-lg leading-relaxed">Loading question...</p>
+                    
+                    <div id="quiz-options" class="grid gap-3 mt-6">
+                        <!-- Options injected here -->
+                    </div>
+                </div>
+
+                <div id="quiz-feedback" class="hidden mt-6 p-4 rounded-lg bg-gray-800 border border-gray-700 animate-fade-in">
+                    <div class="flex items-start gap-3">
+                        <div id="feedback-icon" class="mt-1"></div>
+                        <div>
+                            <h5 id="feedback-title" class="font-bold text-white mb-1"></h5>
+                            <p id="feedback-text" class="text-sm text-gray-400"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 bg-gray-950 border-t border-gray-800 flex justify-end">
+                <button onclick="generateQuiz()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-2">
+                    <i class="fas fa-sync-alt"></i> New Question
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data Structure based on PDF Content ---
+        const courseData = [
+            {
+                id: 'intro',
+                title: 'Introduction',
+                icon: 'fa-gamepad',
+                content: `
+                    <div class="text-center py-20">
+                        <div class="inline-block p-6 rounded-full bg-mcRed/10 mb-6 animate-pulse-slow">
+                            <i class="fas fa-cubes text-6xl text-mcRed"></i>
+                        </div>
+                        <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 tracking-tight">GAME DEVELOPMENT</h1>
+                        <h2 class="text-2xl text-mcRed font-mono mb-8">UNIT 8: BASIC REDSTONE ENGINEERING</h2>
+                        <p class="text-gray-400 max-w-2xl mx-auto text-lg">Welcome to the intermediate course on Minecraft Education Edition. Learn the basics of electricity and engineering within the world of blocks.</p>
+                        <button onclick="nextSlide()" class="mt-10 px-8 py-3 bg-white text-mcDark font-bold rounded hover:bg-gray-200 transition-colors">Start Learning <i class="fas fa-arrow-right ml-2"></i></button>
+                    </div>
+                `
+            },
+            {
+                id: 'what-is',
+                title: 'What is Redstone?',
+                icon: 'fa-bolt',
+                content: `
+                    <div class="grid md:grid-cols-2 gap-12 items-center">
+                        <div class="order-2 md:order-1">
+                            <h2 class="text-4xl font-bold text-white mb-6">The "Electricity" of Minecraft</h2>
+                            <p class="text-gray-300 mb-6 text-lg leading-relaxed">Redstone is Minecraft's version of electricity. It allows you to build complex machines, automated doors, and intricate traps.</p>
+                            
+                            <div class="space-y-4">
+                                <div class="flex items-center gap-4 p-4 bg-white/5 rounded-lg border border-white/10">
+                                    <div class="w-10 h-10 bg-red-900 rounded flex items-center justify-center text-mcRed"><i class="fas fa-gem"></i></div>
+                                    <div>
+                                        <h4 class="font-bold text-white">Redstone Dust</h4>
+                                        <p class="text-sm text-gray-400">The wire. Used to transmit power.</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4 p-4 bg-white/5 rounded-lg border border-white/10">
+                                    <div class="w-10 h-10 bg-orange-900 rounded flex items-center justify-center text-orange-500"><i class="fas fa-lightbulb"></i></div>
+                                    <div>
+                                        <h4 class="font-bold text-white">Redstone Torch</h4>
+                                        <p class="text-sm text-gray-400">A constant power source.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="order-1 md:order-2 bg-gray-800 p-2 rounded-xl border border-gray-700 shadow-2xl transform rotate-2 hover:rotate-0 transition-transform duration-500">
+                             <div class="bg-gray-900 rounded-lg h-64 flex items-center justify-center relative overflow-hidden group">
+                                <div class="absolute inset-0 bg-red-900/20 group-hover:bg-red-900/10 transition-colors"></div>
+                                <i class="fas fa-bolt text-9xl text-mcRed opacity-20 group-hover:scale-110 transition-transform duration-700"></i>
+                                <div class="absolute bottom-4 left-4 bg-black/60 px-3 py-1 rounded text-xs font-mono text-mcRed">Redstone Components</div>
+                             </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'power-sources',
+                title: 'Power Sources',
+                icon: 'fa-battery-full',
+                content: `
+                    <h2 class="text-3xl font-bold text-white mb-8 border-l-4 border-mcRed pl-4">Generating Power</h2>
+                    <p class="text-gray-300 mb-8 text-lg">Power sources provide the Redstone signal. They can be always on (like torches) or activated by the player.</p>
+                    
+                    <div class="grid md:grid-cols-3 gap-6">
+                        <!-- Card 1 -->
+                        <div class="bg-gray-800 rounded-xl overflow-hidden border border-gray-700 hover:border-mcRed transition-colors group">
+                            <div class="h-40 bg-stone-800 flex items-center justify-center relative">
+                                <div class="w-16 h-16 bg-stone-600 rounded flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                                    <div class="w-12 h-4 bg-amber-700 rounded-sm"></div> <!-- Lever handle -->
+                                </div>
+                            </div>
+                            <div class="p-6">
+                                <h3 class="text-xl font-bold text-white mb-2">Lever</h3>
+                                <p class="text-gray-400 text-sm mb-4">A switch that can be toggled on and off with a right-click.</p>
+                                <ul class="text-xs text-gray-500 space-y-1">
+                                    <li><i class="fas fa-check text-green-500 mr-1"></i> Permanent Signal</li>
+                                    <li><i class="fas fa-check text-green-500 mr-1"></i> Player Activated</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Card 2 -->
+                        <div class="bg-gray-800 rounded-xl overflow-hidden border border-gray-700 hover:border-mcRed transition-colors group">
+                            <div class="h-40 bg-stone-800 flex items-center justify-center relative">
+                                <div class="w-16 h-8 bg-stone-500 rounded-sm shadow-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <div class="w-12 h-4 bg-stone-700 rounded-sm"></div>
+                                </div>
+                            </div>
+                            <div class="p-6">
+                                <h3 class="text-xl font-bold text-white mb-2">Button</h3>
+                                <p class="text-gray-400 text-sm mb-4">Provides a momentary pulse of power (1 second) when pressed.</p>
+                                <ul class="text-xs text-gray-500 space-y-1">
+                                    <li><i class="fas fa-clock text-yellow-500 mr-1"></i> Momentary Pulse</li>
+                                    <li><i class="fas fa-check text-green-500 mr-1"></i> Automatic Reset</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Card 3 -->
+                        <div class="bg-gray-800 rounded-xl overflow-hidden border border-gray-700 hover:border-mcRed transition-colors group">
+                            <div class="h-40 bg-stone-800 flex items-center justify-center relative">
+                                <div class="w-8 h-16 bg-amber-800 rounded-sm shadow-lg flex flex-col items-center justify-start pt-1 group-hover:scale-110 transition-transform">
+                                    <div class="w-6 h-6 bg-red-600 rounded-sm shadow-[0_0_10px_red]"></div> <!-- Torch head -->
+                                </div>
+                            </div>
+                            <div class="p-6">
+                                <h3 class="text-xl font-bold text-white mb-2">Redstone Torch</h3>
+                                <p class="text-gray-400 text-sm mb-4">A constant source of power. Powers the block above it.</p>
+                                <ul class="text-xs text-gray-500 space-y-1">
+                                    <li><i class="fas fa-infinity text-blue-500 mr-1"></i> Always On</li>
+                                    <li><i class="fas fa-ban text-red-500 mr-1"></i> Can be turned off</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'devices',
+                title: 'Devices (Outputs)',
+                icon: 'fa-cogs',
+                content: `
+                    <div class="flex flex-col gap-8">
+                        <div>
+                            <h2 class="text-3xl font-bold text-white mb-4">What are Devices?</h2>
+                            <p class="text-gray-300 text-lg">Devices are blocks that perform an <span class="text-mcRed font-bold">action</span> when they receive a Redstone signal.</p>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div class="bg-gray-800/50 p-6 rounded-xl border border-white/5 flex gap-4 items-start">
+                                <div class="bg-amber-900/30 p-3 rounded-lg text-amber-500"><i class="fas fa-expand-arrows-alt text-2xl"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white">Piston</h3>
+                                    <p class="text-gray-400 mt-2">Capable of pushing movable blocks, players, and mobs when powered. Essential for hidden doors and traps.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-800/50 p-6 rounded-xl border border-white/5 flex gap-4 items-start">
+                                <div class="bg-yellow-900/30 p-3 rounded-lg text-yellow-500"><i class="fas fa-lightbulb text-2xl"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white">Redstone Lamp</h3>
+                                    <p class="text-gray-400 mt-2">A block that produces light (Level 15) when activated. Aesthetic and functional for lighting systems.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-800/50 p-6 rounded-xl border border-white/5 flex gap-4 items-start">
+                                <div class="bg-amber-800/30 p-3 rounded-lg text-amber-700"><i class="fas fa-door-open text-2xl"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white">Doors</h3>
+                                    <p class="text-gray-400 mt-2">Wood and Iron doors can be controlled. Note: Iron doors <strong>only</strong> open with Redstone power, not by hand.</p>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-gray-800/50 p-6 rounded-xl border border-white/5 flex gap-4 items-start">
+                                <div class="bg-gray-700/30 p-3 rounded-lg text-gray-400"><i class="fas fa-music text-2xl"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white">Note Block</h3>
+                                    <p class="text-gray-400 mt-2">Plays a musical note when powered. Can be tuned by right-clicking.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'task-1',
+                title: 'Task 1: Redstone 401',
+                icon: 'fa-graduation-cap',
+                content: `
+                    <div class="bg-gradient-to-br from-blue-900/20 to-purple-900/20 rounded-2xl p-8 border border-blue-500/20">
+                        <div class="flex items-center gap-3 mb-6">
+                            <span class="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded uppercase">Practical</span>
+                            <h2 class="text-3xl font-bold text-white">Redstone 401 World</h2>
+                        </div>
+                        
+                        <p class="text-gray-300 mb-8">Follow these steps in Minecraft Education Edition to complete the basic training.</p>
+
+                        <div class="space-y-6 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-700">
+                            <div class="relative pl-12">
+                                <div class="absolute left-0 top-0 w-8 h-8 bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-sm font-bold text-white">1</div>
+                                <h4 class="text-lg font-bold text-white">Search & Create</h4>
+                                <p class="text-gray-400">Search for 'Redstone 401' in the Library search bar and click 'Create World'.</p>
+                            </div>
+                            <div class="relative pl-12">
+                                <div class="absolute left-0 top-0 w-8 h-8 bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-sm font-bold text-white">2</div>
+                                <h4 class="text-lg font-bold text-white">Enter the Zone</h4>
+                                <p class="text-gray-400">Go beyond the pillars and click the button on the 'Advanced Creation - Using Redstone' pillar.</p>
+                            </div>
+                            <div class="relative pl-12">
+                                <div class="absolute left-0 top-0 w-8 h-8 bg-gray-800 border border-gray-600 rounded-full flex items-center justify-center text-sm font-bold text-white">3</div>
+                                <h4 class="text-lg font-bold text-white">Change Game Mode</h4>
+                                <p class="text-gray-400">Before starting, change your Personal Game Mode to 'Survival' in the settings.</p>
+                            </div>
+                            <div class="relative pl-12">
+                                <div class="absolute left-0 top-0 w-8 h-8 bg-mcRed border border-red-400 rounded-full flex items-center justify-center text-sm font-bold text-white"><i class="fas fa-check"></i></div>
+                                <h4 class="text-lg font-bold text-white">Complete Stations</h4>
+                                <p class="text-gray-400">Click on the NPCs at each station to learn about Mining, Manipulation, and Outputs. Pull the lever at the end of each section to proceed.</p>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'task-2',
+                title: 'Task 2: True or False?',
+                icon: 'fa-question-circle',
+                content: `
+                    <div class="max-w-3xl mx-auto text-center">
+                        <h2 class="text-3xl font-bold text-white mb-4">Build a Logic Gate</h2>
+                        <p class="text-gray-400 mb-10">Use Redstone to create a simple True/False or MCQ question mechanism using levers and lamps.</p>
+
+                        <div class="bg-gray-800 p-1 rounded-xl border border-gray-700 inline-block mb-10">
+                            <div class="bg-gray-900 rounded-lg p-8 flex flex-col items-center gap-4 min-w-[300px]">
+                                <div class="flex gap-4">
+                                    <div class="w-12 h-12 bg-stone-600 rounded border-b-4 border-stone-800 flex items-center justify-center">
+                                        <div class="w-8 h-2 bg-amber-700 rounded"></div>
+                                    </div>
+                                    <div class="w-12 h-12 bg-stone-600 rounded border-b-4 border-stone-800"></div>
+                                </div>
+                                <div class="h-8 w-1 bg-red-700"></div>
+                                <div class="w-16 h-16 bg-stone-700 rounded-full flex items-center justify-center border-4 border-stone-600">
+                                    <div class="w-12 h-12 bg-yellow-900/50 rounded-full"></div>
+                                </div>
+                                <p class="text-xs text-gray-500 font-mono mt-2">SIMPLE CIRCUIT DIAGRAM</p>
+                            </div>
+                        </div>
+
+                        <div class="grid md:grid-cols-2 gap-6 text-left">
+                            <div class="p-6 bg-white/5 rounded-xl border border-white/10">
+                                <h4 class="font-bold text-mcRed mb-2">Required Items</h4>
+                                <ul class="space-y-2 text-gray-300 text-sm">
+                                    <li><i class="fas fa-caret-right text-gray-500 mr-2"></i>Redstone Dust</li>
+                                    <li><i class="fas fa-caret-right text-gray-500 mr-2"></i>Lever / Button</li>
+                                    <li><i class="fas fa-caret-right text-gray-500 mr-2"></i>Redstone Torch</li>
+                                    <li><i class="fas fa-caret-right text-gray-500 mr-2"></i>Any Opaque Block</li>
+                                </ul>
+                            </div>
+                            <div class="p-6 bg-white/5 rounded-xl border border-white/10">
+                                <h4 class="font-bold text-mcRed mb-2">Goal</h4>
+                                <p class="text-gray-300 text-sm">Create a layout where flipping a lever (True) lights up a lamp, representing the "Correct Answer".</p>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'task-3',
+                title: 'Task 3: Solar Lights',
+                icon: 'fa-sun',
+                content: `
+                    <h2 class="text-3xl font-bold text-white mb-6">Power Up Lights at Night</h2>
+                    
+                    <div class="flex flex-col md:flex-row gap-8 mb-10">
+                        <div class="flex-1">
+                            <p class="text-gray-300 mb-4">Create an automated lighting system using a Daylight Sensor. The lights should turn ON when the sun goes down (Night) and OFF during the day.</p>
+                            <div class="bg-yellow-900/20 border border-yellow-700/30 p-4 rounded-lg mb-4">
+                                <h4 class="text-yellow-500 font-bold text-sm mb-1"><i class="fas fa-lightbulb mr-2"></i>Logic Challenge</h4>
+                                <p class="text-gray-400 text-sm">Daylight Sensors output power during the day. To make lights turn on at night, you need to <strong>invert</strong> the signal using a <strong>Redstone Repeater</strong> or a <strong>NOT Gate</strong> (Torch).</p>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-1/3 bg-gray-800 rounded-xl p-4 border border-gray-700">
+                            <h4 class="text-white font-bold mb-3 border-b border-gray-700 pb-2">Components</h4>
+                            <ul class="space-y-2 text-sm text-gray-400">
+                                <li class="flex justify-between"><span>Daylight Sensor</span> <i class="fas fa-sun text-yellow-600"></i></li>
+                                <li class="flex justify-between"><span>Redstone Dust</span> <i class="fas fa-route text-red-600"></i></li>
+                                <li class="flex justify-between"><span>Redstone Repeater</span> <i class="fas fa-exchange-alt text-red-400"></i></li>
+                                <li class="flex justify-between"><span>Redstone Lamp</span> <i class="fas fa-lightbulb text-yellow-500"></i></li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-900 rounded-xl p-6 border border-gray-700">
+                        <h3 class="text-xl font-bold text-white mb-4">How it works</h3>
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div>
+                                <div class="flex items-center gap-2 mb-2 text-yellow-500 font-bold"><i class="fas fa-sun"></i> Day Time</div>
+                                <p class="text-sm text-gray-400">Sensor detects light → Sends Power → Repeater inverts signal → Torch turns OFF → Lamps OFF.</p>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 mb-2 text-blue-400 font-bold"><i class="fas fa-moon"></i> Night Time</div>
+                                <p class="text-sm text-gray-400">Sensor detects no light → No Power → Repeater allows default → Torch turns ON → Lamps ON.</p>
+                            </div>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'reflection',
+                title: 'Reflection',
+                icon: 'fa-book',
+                content: `
+                    <div class="text-center max-w-2xl mx-auto py-10">
+                        <i class="fas fa-question-circle text-6xl text-mcRed mb-6 opacity-80"></i>
+                        <h2 class="text-4xl font-bold text-white mb-8">Time to Reflect</h2>
+                        
+                        <div class="space-y-6 text-left">
+                            <div class="bg-gray-800 p-6 rounded-xl border-l-4 border-mcRed shadow-lg">
+                                <h3 class="text-xl font-bold text-white mb-2">1. Recap</h3>
+                                <p class="text-gray-400">What tasks did you try today? Which one was the most challenging?</p>
+                            </div>
+                            
+                            <div class="bg-gray-800 p-6 rounded-xl border-l-4 border-mcRed shadow-lg">
+                                <h3 class="text-xl font-bold text-white mb-2">2. Core Concept</h3>
+                                <p class="text-gray-400">In your own words, explain what Redstone is and how it mimics real-world electricity.</p>
+                            </div>
+
+                            <div class="bg-gray-800 p-6 rounded-xl border-l-4 border-mcRed shadow-lg">
+                                <h3 class="text-xl font-bold text-white mb-2">3. Identification</h3>
+                                <p class="text-gray-400">Can you name 3 Power Sources and 3 Devices (Outputs) you learned about?</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-12">
+                            <button onclick="window.print()" class="px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                                <i class="fas fa-print mr-2"></i> Print Summary
+                            </button>
+                        </div>
+                    </div>
+                `
+            }
+        ];
+
+        // --- State Management ---
+        let currentSlideIndex = 0;
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderNavigation();
+            loadSlide(0);
+        });
+
+        // --- Core Functions ---
+
+        function renderNavigation() {
+            const navContainer = document.getElementById('nav-container');
+            navContainer.innerHTML = '';
+
+            courseData.forEach((slide, index) => {
+                const btn = document.createElement('button');
+                btn.className = `nav-item w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-gray-400 hover:bg-white/5 hover:text-white transition-all duration-200 mb-1`;
+                btn.onclick = () => {
+                    loadSlide(index);
+                    if(window.innerWidth < 1024) toggleSidebar();
+                };
+                
+                btn.innerHTML = `
+                    <div class="w-8 flex justify-center"><i class="fas ${slide.icon}"></i></div>
+                    <span class="font-medium text-sm">${slide.title}</span>
+                `;
+                
+                btn.id = `nav-item-${index}`;
+                navContainer.appendChild(btn);
+            });
+        }
+
+        function loadSlide(index) {
+            if (index < 0 || index >= courseData.length) return;
+            
+            currentSlideIndex = index;
+            const slide = courseData[index];
+            const contentDiv = document.getElementById('slide-content');
+            const breadcrumbs = document.getElementById('breadcrumbs');
+            
+            // Update Breadcrumbs
+            breadcrumbs.innerText = slide.title;
+
+            // Update Active Nav State
+            document.querySelectorAll('.nav-item').forEach((el, i) => {
+                if (i === index) {
+                    el.classList.add('active');
+                    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else {
+                    el.classList.remove('active');
+                }
+            });
+
+            // Animate Content Out
+            contentDiv.style.opacity = '0';
+            contentDiv.style.transform = 'translateY(10px)';
+            
+            setTimeout(() => {
+                // Inject Content
+                contentDiv.innerHTML = slide.content;
+                // Animate Content In
+                contentDiv.style.transition = 'all 0.4s ease-out';
+                contentDiv.style.opacity = '1';
+                contentDiv.style.transform = 'translateY(0)';
+            }, 200);
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < courseData.length - 1) {
+                loadSlide(currentSlideIndex + 1);
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                loadSlide(currentSlideIndex - 1);
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        // --- Quiz Logic ---
+
+        function toggleQuiz() {
+            const modal = document.getElementById('quiz-modal');
+            const card = document.getElementById('quiz-card');
+            
+            if (modal.classList.contains('hidden')) {
+                // Open
+                generateQuiz();
+                modal.classList.remove('hidden');
+                // Small delay for animation
+                setTimeout(() => {
+                    card.classList.remove('scale-95', 'opacity-0');
+                    card.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            } else {
+                // Close
+                card.classList.remove('scale-100', 'opacity-100');
+                card.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        function generateQuiz() {
+            const currentSlide = courseData[currentSlideIndex];
+            const topicEl = document.getElementById('quiz-topic');
+            const questionEl = document.getElementById('quiz-question');
+            const optionsEl = document.getElementById('quiz-options');
+            const feedbackEl = document.getElementById('quiz-feedback');
+
+            // Reset UI
+            feedbackEl.classList.add('hidden');
+            topicEl.innerText = currentSlide.title;
+
+            // Simple Keyword Based Question Generation
+            let questionData = getQuestionForSlide(currentSlide.id);
+
+            questionEl.innerText = questionData.question;
+            
+            optionsEl.innerHTML = '';
+            questionData.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-lg bg-gray-800 border border-gray-700 hover:bg-gray-700 hover:border-gray-500 transition-all flex items-center group";
+                btn.innerHTML = `
+                    <div class="w-6 h-6 rounded-full border-2 border-gray-500 mr-3 flex items-center justify-center group-hover:border-mcRed">
+                        <div class="w-3 h-3 rounded-full bg-mcRed opacity-0 transform scale-0 transition-all" id="radio-${idx}"></div>
+                    </div>
+                    <span class="text-gray-300 group-hover:text-white">${opt}</span>
+                `;
+                btn.onclick = () => checkAnswer(idx, questionData.correctIndex, questionData.explanation);
+                optionsEl.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, correct, explanation) {
+            const feedbackEl = document.getElementById('quiz-feedback');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackText = document.getElementById('feedback-text');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            
+            // Visual selection logic (simplified for this demo)
+            const radios = document.querySelectorAll('[id^="radio-"]');
+            radios.forEach((r, i) => {
+                if (i === selected) {
+                    r.classList.remove('opacity-0', 'scale-0');
+                    r.parentElement.classList.add(selected === correct ? 'border-green-500' : 'border-red-500');
+                    r.classList.add(selected === correct ? 'bg-green-500' : 'bg-red-500');
+                }
+            });
+
+            feedbackEl.classList.remove('hidden');
+            
+            if (selected === correct) {
+                feedbackEl.className = "mt-6 p-4 rounded-lg bg-green-900/30 border border-green-500/50 animate-fade-in";
+                feedbackIcon.innerHTML = '<i class="fas fa-check-circle text-green-500 text-xl"></i>';
+                feedbackTitle.innerText = "Correct!";
+                feedbackTitle.className = "font-bold text-green-400 mb-1";
+            } else {
+                feedbackEl.className = "mt-6 p-4 rounded-lg bg-red-900/30 border border-red-500/50 animate-fade-in";
+                feedbackIcon.innerHTML = '<i class="fas fa-times-circle text-red-500 text-xl"></i>';
+                feedbackTitle.innerText = "Incorrect";
+                feedbackTitle.className = "font-bold text-red-400 mb-1";
+            }
+            
+            feedbackText.innerText = explanation;
+        }
+
+        // Simple Database of Questions mapped to Slide IDs
+        function getQuestionForSlide(id) {
+            const db = {
+                'intro': {
+                    q: "What is the primary focus of Unit 8?",
+                    options: ["Building Houses", "Basic Redstone Engineering", "Farming Techniques", "PvP Combat"],
+                    correct: 1,
+                    exp: "Unit 8 focuses on Basic Redstone Engineering, which is Minecraft's version of electricity."
+                },
+                'what-is': {
+                    q: "What does Redstone represent in Minecraft?",
+                    options: ["Water", "Electricity", "Fire", "Wind"],
+                    correct: 1,
+                    exp: "Redstone is explicitly defined as Minecraft's version of electricity."
+                },
+                'power-sources': {
+                    q: "Which of these provides a constant source of power?",
+                    options: ["Button", "Lever", "Redstone Torch", "Pressure Plate"],
+                    correct: 2,
+                    exp: "The Redstone Torch is a constant source of power, whereas Buttons and Levers are switches."
+                },
+                'devices': {
+                    q: "What is the function of a Piston?",
+                    options: ["To produce light", "To push blocks", "To play music", "To cook food"],
+                    correct: 1,
+                    exp: "A Piston is capable of pushing movable blocks, players, and mobs."
+                },
+                'task-3': {
+                    q: "In the Solar Light task, why do we need a Repeater?",
+                    options: ["To make the light brighter", "To invert the signal (Day vs Night)", "To extend the wire", "To break the circuit"],
+                    correct: 1,
+                    exp: "Since sensors power ON during the day, we need to invert that signal to turn lights ON at night."
+                }
+            };
+
+            // Default fallback question if specific slide not found
+            return db[id] || {
+                question: `Regarding ${courseData.find(c => c.id === id).title}: What is the main takeaway?`,
+                options: ["To understand the mechanics", "To build faster", "To decorate houses", "To find diamonds"],
+                correct: 0,
+                explanation: "The goal of this section is to understand the underlying mechanics of Redstone."
+            };
+        }
+
+        // Keyboard Navigation
+        document.addEventListener('keydown', (e) => {
+            if (document.getElementById('quiz-modal').classList.contains('hidden')) {
+                if (e.key === 'ArrowRight') nextSlide();
+                if (e.key === 'ArrowLeft') prevSlide();
+            } else {
+                if (e.key === 'Escape') toggleQuiz();
+            }
+        });
+
+    </script>
+</body>
+</html>
